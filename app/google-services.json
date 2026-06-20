@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "898893376966",
+    "project_id": "wordsunlimited-fdd9b",
+    "storage_bucket": "wordsunlimited-fdd9b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:898893376966:android:82b634c6e7efbc2d5b16c7",
+        "android_client_info": {
+          "package_name": "com.sami.wordsunlimited"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "898893376966-vm1rmsf7lhc9mi0sb61dq4oej3sotpr3.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.sami.wordsunlimited",
+            "certificate_hash": "3c054ff693737ad7e5df7e9feafd8a6f39754a03"
+          }
+        },
+        {
+          "client_id": "898893376966-ug5kmtc7m89mmtt1qe758atdn0jeo6bk.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB9WQVhbw-PKQdHAs3qcS8-wLRZ8xwyYys"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "898893376966-ug5kmtc7m89mmtt1qe758atdn0jeo6bk.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
