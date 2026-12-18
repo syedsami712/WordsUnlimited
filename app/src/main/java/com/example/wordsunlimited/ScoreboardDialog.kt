@@ -1,5 +1,6 @@
 package com.sami.wordsunlimited
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,65 +25,52 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FirebaseFirestore
 
 /**
- * ScoreboardDialog provides a modal interface for users to view their historical game statistics.
- * * Data Flow:
- * 1. Checks if a user is currently signed in via FirebaseAuth.
- * 2. If signed in, fetches user-specific statistics (gamesPlayed, wins, losses, totalScore, level) from Firestore.
- * 3. Displays a loading indicator while data is being fetched.
- * 4. Renders the statistics using [ScoreboardDialogContent] and [StatBox] components.
- * 5. If not signed in, prompts the user to sign in to track stats.
- *
- * @param isLoggedIn Indicates if the user is currently authenticated.
- * @param onDismiss Callback function to close the dialog.
+ * ScoreboardDialog provides a modal interface for users to view their historical game statistics
+ * fetched from the WordsUnlimited backend (`GET /api/stats/me`).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ScoreboardDialog(isLoggedIn: Boolean, onDismiss: () -> Unit) {
+fun ScoreboardDialog(isLoggedIn: Boolean = true, onDismiss: () -> Unit) {
+    val context = LocalContext.current
     var stats by remember { mutableStateOf<UserStats?>(null) }
     var isLoading by remember { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {
-        logDebug("Opening ScoreboardDialog - isLoggedIn: $isLoggedIn")
-
-        val user = FirebaseAuth.getInstance().currentUser
-        if (user != null) {
-            logDebug("Fetching stats for user UID: ${user.uid}")
-
-            FirebaseFirestore.getInstance().collection("users_stats").document(user.uid).get()
-                .addOnSuccessListener { doc ->
-                    stats = UserStats(
-                        played = doc.getLong("gamesPlayed") ?: 0,
-                        wins = doc.getLong("wins") ?: 0,
-                        losses = doc.getLong("losses") ?: 0,
-                        score = doc.getLong("totalScore") ?: 0,
-                        level = doc.getLong("level") ?: 1,
-                    )
-                    isLoading = false
-                    logDebug("Successfully loaded scoreboard stats: $stats")
-                }
-                .addOnFailureListener { e ->
-                    isLoading = false
-                    logDebug("Failed to load scoreboard stats: ${e.message}")
-                }
-        } else {
+        logDebug("Opening ScoreboardDialog - fetching stats from /api/stats/me")
+        try {
+            val response = ApiClient.getMyStats()
+            stats = UserStats(
+                played = response.gamesPlayed,
+                wins = response.wins,
+                losses = response.losses,
+                score = response.totalScore,
+                level = response.level,
+            )
+            logDebug("Successfully loaded scoreboard stats: $stats")
+        } catch (e: Exception) {
+            logDebug("Failed to load scoreboard stats: ${e.message}")
+            Toast.makeText(
+                context,
+                e.message ?: "Unable to load statistics.",
+                Toast.LENGTH_SHORT
+            ).show()
+        } finally {
             isLoading = false
-            logDebug("No signed-in user found. Displaying sign-in prompt.")
         }
     }
 
     Dialog(onDismissRequest = onDismiss) {
         ScoreboardDialogContent(
-            isLoggedIn = isLoggedIn,
+            isLoggedIn = true,
             isLoading = isLoading,
             stats = stats,
             onDismiss = onDismiss

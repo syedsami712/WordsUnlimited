@@ -23,9 +23,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.SetOptions
 
 /**
  * Displays the static instructional dialog showing users the rules of the game.
@@ -118,11 +115,8 @@ fun HowToPlayDialogContent(onDismiss: () -> Unit) {
 }
 
 /**
- * Advanced Game Over screen that fetches global guess distribution from Firestore.
- * Calculates if the current user set a world record (fastest time) for the target word.
- *
- * This composable owns all Firebase/IO side effects. It delegates rendering to
- * [GameResultsDialogContent], which is pure UI and safe to use in @Preview.
+ * Game Over screen powered by server-returned global guess distribution and user stats.
+ * Delegates rendering to [GameResultsDialogContent].
  */
 @Composable
 fun GameResultsDialog(
@@ -133,43 +127,34 @@ fun GameResultsDialog(
     userLevel: Int,
     currentRow: Int,
     gridColors: List<List<Color>>,
+    globalDistribution: GlobalDistributionDto? = null,
     onPlayNext: () -> Unit
 ) {
-    val db = remember { FirebaseFirestore.getInstance() }
-    val auth = remember { FirebaseAuth.getInstance() }
+    var gamesPlayed by remember { mutableIntStateOf(0) }
+    var winPercentage by remember { mutableIntStateOf(0) }
+    val currentStreak = 0
+    val maxStreak = 0
 
-    // Placeholder data (Could be dynamic in future iterations)
-    val gamesPlayed = 15
-    val winPercentage = 85
-    val currentStreak = 4
-    val maxStreak = 9
+    val distributionList = remember(globalDistribution) {
+        (1..6).map { tryNum ->
+            globalDistribution?.tries?.get(tryNum.toString()) ?: 0L
+        }
+    }
+    val maxDistribution = remember(distributionList) {
+        distributionList.maxOrNull()?.coerceAtLeast(1L) ?: 1L
+    }
 
-    val globalGuessDistribution = remember { mutableStateListOf(0L, 0L, 0L, 0L, 0L, 0L) }
-    var maxDistribution by remember { mutableStateOf(1L) }
-    var isWorldRecord by remember { mutableStateOf(false) }
-
-    // Fetch Global Word Stats
-    LaunchedEffect(targetWord) {
-        logDebug("GameResultsDialog: Fetching global stats for word '$targetWord'")
-        val wordRef = db.collection("word_stats").document(targetWord)
-        wordRef.get().addOnSuccessListener { document ->
-            if (document != null && document.exists()) {
-                logDebug("Global stats retrieved successfully.")
-
-                // Check for World Record Fastest Time
-
-
-                // Parse guess distribution graph data
-                val tierWinsMap = document.get("tierWins") as? Map<String, Long> ?: emptyMap()
-                for (i in 1..6) {
-                    globalGuessDistribution[i - 1] = tierWinsMap[i.toString()] ?: 0L
-                }
-                maxDistribution = globalGuessDistribution.maxOrNull()?.coerceAtLeast(1L) ?: 1L
+    LaunchedEffect(targetWord, userLevel) {
+        try {
+            val stats = ApiClient.getMyStats()
+            gamesPlayed = stats.gamesPlayed.toInt()
+            winPercentage = if (stats.gamesPlayed > 0L) {
+                ((stats.wins * 100L) / stats.gamesPlayed).toInt()
             } else {
-                logDebug("No global stats found for word '$targetWord' yet.")
+                0
             }
-        }.addOnFailureListener {
-            logDebug("Error fetching global stats: ${it.message}")
+        } catch (e: Exception) {
+            logDebug("GameResultsDialog: Could not fetch user stats: ${e.message}")
         }
     }
 
@@ -183,8 +168,8 @@ fun GameResultsDialog(
         winPercentage = winPercentage,
         currentStreak = currentStreak,
         maxStreak = maxStreak,
-        isWorldRecord = isWorldRecord,
-        globalGuessDistribution = globalGuessDistribution,
+        isWorldRecord = false,
+        globalGuessDistribution = distributionList,
         maxDistribution = maxDistribution,
         onPlayNext = onPlayNext,
         onShare = {
@@ -351,10 +336,10 @@ fun PointRow(label: String, points: String, isHint: Boolean = false) {
 /**
  * Generates the standard emoji-based text block used for sharing results on social media.
  */
-fun generateShareText(word: String, row: Int, isWin: Boolean, colors: List<List<Color>>): String {
-    val tries = if (isWin) (row + 1).toString() else "X"
+fun generateShareText(word: String, attemptsCount: Int, isWin: Boolean, colors: List<List<Color>>): String {
+    val tries = if (isWin) attemptsCount.toString() else "X"
     var txt = "Wordle $word $tries/6\n\n"
-    for (r in 0..row) {
+    for (r in 0 until attemptsCount.coerceIn(0, colors.size)) {
         for (c in 0..4) {
             txt += when (colors[r][c]) {
                 WordleColors.correctGreen -> "🟩"

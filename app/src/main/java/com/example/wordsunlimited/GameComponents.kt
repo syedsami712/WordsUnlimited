@@ -128,6 +128,7 @@ fun WordleKeyboard(
     keyColors: Map<Char, Color>,
     isLoggedIn: Boolean,
     isGameOver: Boolean,
+    isSubmitting: Boolean = false,
     onKey: (Char) -> Unit,
     onDelete: () -> Unit,
     onEnter: () -> Unit
@@ -151,7 +152,13 @@ fun WordleKeyboard(
 
                 // Enter Key
                 if (idx == 2) {
-                    KeyboardKey("ENTER", WordleColors.keyDefault, Modifier.weight(1.5f), 12.sp) {
+                    KeyboardKey(
+                        text = if (isSubmitting) "..." else "ENTER",
+                        bgColor = WordleColors.keyDefault,
+                        modifier = Modifier.weight(1.5f),
+                        fontSize = 12.sp,
+                        enabled = !isSubmitting
+                    ) {
                         logDebug("Keyboard action: ENTER pressed")
                         onEnter()
                     }
@@ -189,13 +196,14 @@ fun KeyboardKey(
     bgColor: Color,
     modifier: Modifier = Modifier,
     fontSize: TextUnit = 14.sp,
+    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
     Box(
         modifier = modifier
             .height(58.dp)
             .background(bgColor, RoundedCornerShape(4.dp))
-            .clickable { onClick() },
+            .clickable(enabled = enabled) { onClick() },
         contentAlignment = Alignment.Center
     ) {
         Text(text, color = Color.White, fontWeight = FontWeight.Bold, fontSize = fontSize)
